@@ -45,11 +45,21 @@ async function api(path, options = {}) {
   const response = await fetch(path, {...options, headers});
   let data = null;
   try { data = await response.json(); } catch (_) {}
+  if (response.status === 401 && token) setLoggedOut();
   if (!response.ok) throw new Error(data?.detail || data?.message || `HTTP ${response.status}`);
   return data;
 }
+function applyRoleFromToken() {
+  try {
+  const payload = JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
+  const isAdmin = (payload.roles || []).includes("ADMIN");
+  $("#profile-name").textContent = isAdmin ? "Admin" : "Kullanıcı";
+  $("#profile-role").textContent = isAdmin ? "Yönetici" : "Kullanıcı";
+  } catch (_) {}
+  }
 
 function setWorkspace() {
+applyRoleFromToken();
   $("#workspace").hidden = false;
   $(".topbar").hidden = false;
   syncProfileMenu();

@@ -244,6 +244,25 @@ services:
       backend:
         aliases: [finder]
 
+  web:
+    build:
+      context: .
+      dockerfile: gateway/Dockerfile
+    env_file:
+      - .env
+    ports:
+      - "8090:8000"
+    volumes:
+      - ./frontend:/app/frontend
+      - ./models:/app/models
+      - ./image:/app/image
+    depends_on:
+      auth-service: { condition: service_healthy }
+    restart: unless-stopped
+    networks:
+      - backend
+        
+        
   gateway:
     image: nginx:1.27-alpine
     env_file:
