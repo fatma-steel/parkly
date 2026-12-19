@@ -10,6 +10,9 @@ const packageDef = protoLoader.loadSync(path.join(__dirname, "..", "proto", "pri
 const pricingProto = grpc.loadPackageDefinition(packageDef).pricing;
 const pricingClient = new pricingProto.PricingService(process.env.PRICING_ADDR || "pricing:50051", grpc.credentials.createInsecure());
 
+const soap = require("soap");
+const INVOICE_WSDL = process.env.INVOICE_WSDL || "http://invoice:8009/wsdl?wsdl";
+
 
 app.get("/health", (req, res) => {
     res.json({ status: "ok", service: "finder-service"});
@@ -62,6 +65,30 @@ return res.status(502).json({ error: "Ücret servisine ulaşılamadı"});
 }
 res.json({ ...replay, via: "gRPC" });
 });
+});
+
+app.get("/api/v1/finder/invoice", (req, res) => {
+    const plate = req.query.plate;
+    if (!plate) {
+        return res.status(400).json({ error: "plate parametresi gerekli" });
+    }
+    const request = {
+        minutes: Number(req.query.minutes || 0),
+        is_ev: req.query.is_ev === "true",
+        kwh: Number(req.query.kwh || 0),
+    };
+    pricingClient.CalculateFee(request, async (err, fee) => {
+        if (err) {
+            return res.status(502).json({ error: "Ücret servisine ulaşılamadı" });
+        }
+        try {
+            const client = await soap.createClientAsync(INVOICE_WSDL);
+            const [invoice] = await client.CreateInvoiceAsync({ plate: plate, amount: fee.total });
+            res.json({ fee: fee, invoice: invoice, via: "REST -> gRPC -> SOAP" });
+        } catch (error) {
+            res.status(502).json({ error: "Fatura servisine ulaşılamadı" });
+        }
+    });
 });
 
 app.listen(PORT, () => {

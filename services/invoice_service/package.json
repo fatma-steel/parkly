@@ -1,0 +1,9 @@
+{
+  "name": "invoice-service",
+  "version": "1.0.0",
+  "main": "src/index.js",
+  "dependencies": {
+    "express": "^5.1.0",
+    "soap": "^1.1.0"
+  }
+}

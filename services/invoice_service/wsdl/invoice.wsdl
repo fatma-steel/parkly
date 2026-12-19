@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions name="InvoiceService"
+  targetNamespace="http://parkly.local/invoice"
+  xmlns="http://schemas.xmlsoap.org/wsdl/"
+  xmlns:soap="http://schemas.xmlsoap.org/wsdl/soap/"
+  xmlns:tns="http://parkly.local/invoice"
+  xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+
+  <message name="CreateInvoiceRequest">
+    <part name="plate" type="xsd:string"/>
+    <part name="amount" type="xsd:double"/>
+  </message>
+  <message name="CreateInvoiceResponse">
+    <part name="invoice_no" type="xsd:string"/>
+    <part name="net_amount" type="xsd:double"/>
+    <part name="vat" type="xsd:double"/>
+    <part name="gross_amount" type="xsd:double"/>
+    <part name="issued_at" type="xsd:string"/>
+  </message>
+
+  <portType name="InvoicePortType">
+    <operation name="CreateInvoice">
+      <input message="tns:CreateInvoiceRequest"/>
+      <output message="tns:CreateInvoiceResponse"/>
+    </operation>
+  </portType>
+
+  <binding name="InvoiceBinding" type="tns:InvoicePortType">
+    <soap:binding style="rpc" transport="http://schemas.xmlsoap.org/soap/http"/>
+    <operation name="CreateInvoice">
+      <soap:operation soapAction="CreateInvoice"/>
+      <input><soap:body use="literal" namespace="http://parkly.local/invoice"/></input>
+      <output><soap:body use="literal" namespace="http://parkly.local/invoice"/></output>
+    </operation>
+  </binding>
+
+  <service name="InvoiceService">
+    <port name="InvoicePort" binding="tns:InvoiceBinding">
+      <soap:address location="http://invoice:8009/wsdl"/>
+    </port>
+  </service>
+</definitions>

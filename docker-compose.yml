@@ -257,6 +257,23 @@ services:
       backend:
         aliases: [pricing]
 
+  invoice-service:
+    build:
+      context: ./services/invoice_service
+    environment:
+      PORT: 8009
+    ports:
+      - "8009:8009"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "-", "http://127.0.0.1:8009/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      backend:
+        aliases: [invoice]
+
   web:
     build:
       context: .
