@@ -2,6 +2,14 @@ const express = require("express");
 
 const app = express();
 const PORT = process.env.PORT || 8008;
+const grpc = require("@grpc/grpc-js");
+const protoLoader = require("@grpc/proto-loader");
+const path = require("path");
+
+const packageDef = protoLoader.loadSync(path.join(__dirname, "..", "proto", "pricing.proto"), { keepCase: true, defaults: true});
+const pricingProto = grpc.loadPackageDefinition(packageDef).pricing;
+const pricingClient = new pricingProto.PricingService(process.env.PRICING_ADDR || "pricing:50051", grpc.credentials.createInsecure());
+
 
 app.get("/health", (req, res) => {
     res.json({ status: "ok", service: "finder-service"});
@@ -39,6 +47,22 @@ source: "OpenStreetMap Nominatim",
     }
 });
 
+app.get("/api/v1/finder/price", (req, res) => {
+const request = {
+minutes: Number(req.query.minutes || 0),
+is_ev: req.query.is_ev === "true",
+kwh: Number(req.query.kwh || 0),
+};
+pricingClient.CalculateFee(request, (err, replay) => {
+if( err && err.code === grpc.status.INVALID_ARGUMENT) {
+return res.status(400).json({ error: err.details });
+}
+if(err) {
+return res.status(502).json({ error: "Ücret servisine ulaşılamadı"});
+}
+res.json({ ...replay, via: "gRPC" });
+});
+});
 
 app.listen(PORT, () => {
     console.log(`finder-service ${PORT} portunda çalışıyor`);

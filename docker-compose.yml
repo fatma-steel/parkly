@@ -244,6 +244,19 @@ services:
       backend:
         aliases: [finder]
 
+  pricing-service:
+    build:
+      context: ./services/pricing_service
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "nc", "-z", "127.0.0.1", "50051"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      backend:
+        aliases: [pricing]
+
   web:
     build:
       context: .

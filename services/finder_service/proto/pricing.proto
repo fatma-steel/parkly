@@ -1,0 +1,20 @@
+syntax = "proto3";
+
+package pricing;
+
+service PricingService {
+rpc CalculateFee (FeeRequest) returns (FeeReply);
+}
+
+message FeeRequest {
+int32 minutes = 1;
+bool is_ev = 2;
+double kwh = 3;
+}
+
+message FeeReply {
+double parking_fee = 1;
+double charging_fee = 2;
+double total = 3;
+string currency = 4;
+}
