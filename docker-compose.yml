@@ -1,0 +1,296 @@
+name: parking-ev
+
+x-service-common: &service-common
+  env_file:
+    - .env
+  restart: unless-stopped
+  depends_on:
+    postgres:
+      condition: service_healthy
+    mongo:
+      condition: service_healthy
+  networks:
+    - backend
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-parking_ev}
+      POSTGRES_USER: ${POSTGRES_USER:-parking_app}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./infra/postgres/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-parking_app} -d ${POSTGRES_DB:-parking_ev}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks:
+      - backend
+
+  mongo:
+    image: mongo:7
+    ports:
+      - "${MONGO_PORT:-27017}:27017"
+    volumes:
+      - mongo_data:/data/db
+      - ./infra/mongo/init.js:/docker-entrypoint-initdb.d/01-init.js:ro
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks:
+      - backend
+
+  auth-service:
+    <<: *service-common
+    build:
+      context: ./services/auth_service
+      dockerfile: Dockerfile
+      additional_contexts:
+        shared: ./shared
+    environment:
+      SERVICE_NAME: auth-service
+      DB_SCHEMA: auth
+      PORT: 8001
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-parking_app}:${POSTGRES_PASSWORD:-change-me}@postgres:5432/${POSTGRES_DB:-parking_ev}
+      MONGO_URL: mongodb://mongo:27017
+      MONGO_DB: ${MONGO_DB:-parking_ev}
+      JWT_SECRET: ${JWT_SECRET:-replace-with-a-long-random-secret}
+      JWT_ALG: ${JWT_ALG:-HS256}
+      INTERNAL_TOKEN: ${INTERNAL_TOKEN:-replace-with-an-internal-service-token}
+      AUTO_CREATE_TABLES: ${AUTO_CREATE_TABLES:-false}
+      AUDIT_ENABLED: ${AUDIT_ENABLED:-true}
+    ports:
+      - "8001:8001"
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health')\""]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      backend:
+        aliases: [auth]
+
+  parking-service:
+    <<: *service-common
+    build:
+      context: ./services/parking_service
+      dockerfile: Dockerfile
+      additional_contexts:
+        shared: ./shared
+    environment:
+      SERVICE_NAME: parking-service
+      DB_SCHEMA: parking
+      PORT: 8002
+      BILLING_URL: http://billing:8004
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-parking_app}:${POSTGRES_PASSWORD:-change-me}@postgres:5432/${POSTGRES_DB:-parking_ev}
+      MONGO_URL: mongodb://mongo:27017
+      MONGO_DB: ${MONGO_DB:-parking_ev}
+      JWT_SECRET: ${JWT_SECRET:-replace-with-a-long-random-secret}
+      JWT_ALG: ${JWT_ALG:-HS256}
+      INTERNAL_TOKEN: ${INTERNAL_TOKEN:-replace-with-an-internal-service-token}
+      AUTO_CREATE_TABLES: ${AUTO_CREATE_TABLES:-false}
+      AUDIT_ENABLED: ${AUDIT_ENABLED:-true}
+    ports:
+      - "8002:8002"
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8002/health')\""]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      backend:
+        aliases: [parking]
+
+  charging-service:
+    <<: *service-common
+    build:
+      context: ./services/charging_service
+      dockerfile: Dockerfile
+      additional_contexts:
+        shared: ./shared
+    environment:
+      SERVICE_NAME: charging-service
+      DB_SCHEMA: charging
+      PORT: 8003
+      BILLING_URL: http://billing:8004
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-parking_app}:${POSTGRES_PASSWORD:-change-me}@postgres:5432/${POSTGRES_DB:-parking_ev}
+      MONGO_URL: mongodb://mongo:27017
+      MONGO_DB: ${MONGO_DB:-parking_ev}
+      JWT_SECRET: ${JWT_SECRET:-replace-with-a-long-random-secret}
+      JWT_ALG: ${JWT_ALG:-HS256}
+      INTERNAL_TOKEN: ${INTERNAL_TOKEN:-replace-with-an-internal-service-token}
+      AUTO_CREATE_TABLES: ${AUTO_CREATE_TABLES:-false}
+      AUDIT_ENABLED: ${AUDIT_ENABLED:-true}
+    ports:
+      - "8003:8003"
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8003/health')\""]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      backend:
+        aliases: [charging]
+
+  billing-service:
+    <<: *service-common
+    build:
+      context: ./services/billing_service
+      dockerfile: Dockerfile
+      additional_contexts:
+        shared: ./shared
+    environment:
+      SERVICE_NAME: billing-service
+      DB_SCHEMA: billing
+      PORT: 8004
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-parking_app}:${POSTGRES_PASSWORD:-change-me}@postgres:5432/${POSTGRES_DB:-parking_ev}
+      MONGO_URL: mongodb://mongo:27017
+      MONGO_DB: ${MONGO_DB:-parking_ev}
+      JWT_SECRET: ${JWT_SECRET:-replace-with-a-long-random-secret}
+      JWT_ALG: ${JWT_ALG:-HS256}
+      INTERNAL_TOKEN: ${INTERNAL_TOKEN:-replace-with-an-internal-service-token}
+      AUTO_CREATE_TABLES: ${AUTO_CREATE_TABLES:-false}
+      AUDIT_ENABLED: ${AUDIT_ENABLED:-true}
+    ports:
+      - "8004:8004"
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8004/health')\""]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      backend:
+        aliases: [billing]
+
+  notification-service:
+    <<: *service-common
+    build:
+      context: ./services/notification_service
+      dockerfile: Dockerfile
+      additional_contexts:
+        shared: ./shared
+    environment:
+      SERVICE_NAME: notification-service
+      DB_SCHEMA: notification
+      PORT: 8005
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-parking_app}:${POSTGRES_PASSWORD:-change-me}@postgres:5432/${POSTGRES_DB:-parking_ev}
+      MONGO_URL: mongodb://mongo:27017
+      MONGO_DB: ${MONGO_DB:-parking_ev}
+      JWT_SECRET: ${JWT_SECRET:-replace-with-a-long-random-secret}
+      JWT_ALG: ${JWT_ALG:-HS256}
+      AUTO_CREATE_TABLES: ${AUTO_CREATE_TABLES:-false}
+      AUDIT_ENABLED: ${AUDIT_ENABLED:-true}
+    ports:
+      - "8005:8005"
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8005/health')\""]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      backend:
+        aliases: [notification]
+
+  reporting-service:
+    <<: *service-common
+    build:
+      context: ./services/reporting_service
+      dockerfile: Dockerfile
+      additional_contexts:
+        shared: ./shared
+    environment:
+      SERVICE_NAME: reporting-service
+      DB_SCHEMA: reporting
+      PORT: 8006
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-parking_app}:${POSTGRES_PASSWORD:-change-me}@postgres:5432/${POSTGRES_DB:-parking_ev}
+      MONGO_URL: mongodb://mongo:27017
+      MONGO_DB: ${MONGO_DB:-parking_ev}
+      JWT_SECRET: ${JWT_SECRET:-replace-with-a-long-random-secret}
+      JWT_ALG: ${JWT_ALG:-HS256}
+      AUTO_CREATE_TABLES: ${AUTO_CREATE_TABLES:-false}
+      AUDIT_ENABLED: ${AUDIT_ENABLED:-true}
+    ports:
+      - "8006:8006"
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8006/health')\""]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      backend:
+        aliases: [reporting]
+
+  finder-service:
+    build:
+      context: ./services/finder_service
+    environment:
+      PORT: 8008
+    ports:
+      - "8008:8008"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "-", "http://127.0.0.1:8008/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      backend:
+        aliases: [finder]
+
+  gateway:
+    image: nginx:1.27-alpine
+    env_file:
+      - .env
+    ports:
+      - "${GATEWAY_PORT:-8080}:80"
+    volumes:
+      - ./gateway/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./gateway/proxy_params:/etc/nginx/proxy_params:ro
+    depends_on:
+      postgres: { condition: service_healthy }
+      mongo: { condition: service_healthy }
+      auth-service: { condition: service_healthy }
+      parking-service: { condition: service_healthy }
+      charging-service: { condition: service_healthy }
+      billing-service: { condition: service_healthy }
+      notification-service: { condition: service_healthy }
+      reporting-service: { condition: service_healthy }
+      finder-service: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O - http://127.0.0.1/health >/dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - backend
+
+  seed:
+    build:
+      context: .
+      dockerfile: infra/seed/Dockerfile
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-parking_app}:${POSTGRES_PASSWORD:-change-me}@postgres:5432/${POSTGRES_DB:-parking_ev}
+      MONGO_URL: mongodb://mongo:27017
+      MONGO_DB: ${MONGO_DB:-parking_ev}
+    depends_on:
+      postgres: { condition: service_healthy }
+      mongo: { condition: service_healthy }
+    restart: "no"
+    networks:
+      - backend
+
+volumes:
+  postgres_data:
+  mongo_data:
+
+networks:
+  backend:

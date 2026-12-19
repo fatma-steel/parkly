@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Parkly - Giriş Yap</title>
+  <link rel="stylesheet" href="/styles.css?v=create-preview-v1">
+</head>
+<body class="login-page">
+  <main id="login-view" class="login-view">
+    <div class="login-card">
+      <div class="login-copy">
+        <span class="brand-mark large">P</span>
+        <h2>Parkly'ye hoş geldiniz</h2>
+        <p>Otopark ve elektrikli araç operasyonlarını tek ekrandan yönetin.</p>
+      </div>
+      <form id="login-form">
+        <label>E-posta
+          <input type="email" name="email" value="admin@example.com" required>
+        </label>
+        <label>Parola
+          <input type="password" name="password" value="Admin123!" required>
+        </label>
+        <button class="primary" type="submit">Panele giriş yap</button>
+        <button class="test-admin" id="test-admin-login" type="button">Admin olarak test et</button>
+        <button class="test-user" id="test-user-login" type="button">Kullanıcı olarak test et</button>
+        <p class="form-message" id="login-message"></p>
+      </form>
+    </div>
+  </main>
+  <script src="/login.js"></script>
+</body>
+</html>

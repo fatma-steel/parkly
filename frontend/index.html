@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Parkly - Otopark ve EV Yönetimi</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="/styles.css?v=create-preview-v1">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="brand" href="#dashboard" aria-label="Parkly ana sayfa">
+        <span class="brand-mark">P</span>
+        <span>Parkly</span>
+      </a>
+      <button class="sidebar-profile-trigger" id="sidebar-profile-trigger" type="button" aria-haspopup="menu" aria-expanded="false">
+        <span class="sidebar-profile-avatar" id="sidebar-profile-avatar">M</span>
+        <span><strong id="sidebar-profile-name">Misafir</strong><small id="sidebar-profile-role">Giriş yap</small></span>
+        <b>⌄</b>
+      </button>
+      <div class="sidebar-profile-menu" id="sidebar-profile-menu" hidden role="menu">
+        <div id="sidebar-profile-logged-out">
+          <strong>Oturum açık değil</strong>
+          <button type="button" id="sidebar-go-login">Giriş sayfasına git</button>
+        </div>
+        <div id="sidebar-profile-logged-in" hidden>
+          <strong id="sidebar-menu-account-name">Misafir</strong>
+          <small id="sidebar-menu-account-role">Oturum yok</small>
+          <button type="button" id="sidebar-profile-logout">Oturumu kapat</button>
+        </div>
+      </div>
+      <nav>
+        <button class="nav-item active" data-view="dashboard"><span>⌂</span> Genel Bakış</button>
+        <button class="nav-item" data-view="parking"><span>▣</span> Otopark</button>
+        <button class="nav-item" id="parking-create-nav" data-view="parking-create" hidden><span>✚</span> Otopark Oluştur</button>
+        <button class="nav-item" data-view="charging"><span>ϟ</span> Şarj İstasyonları</button>
+        <button class="nav-item" data-view="reservations"><span>◇</span> Rezervasyonlar</button>
+        <button class="nav-item" data-view="reports"><span>▥</span> Raporlar</button>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="service-status"><i></i><span>Sistem durumu</span></div>
+        <button class="nav-item" id="logout"><span>↗</span> Oturumu kapat</button>
+      </div>
+    </aside>
+
+    <main>
+      <header class="topbar">
+        <button class="menu-toggle" id="menu-toggle" aria-label="Menüyü aç">☰</button>
+        <div>
+          <p class="eyebrow" id="today"></p>
+          <h1 id="page-title">Genel Bakış</h1>
+        </div>
+        <div class="top-actions">
+          <button class="icon-btn" id="refresh" title="Yenile">↻</button>
+        </div>
+        <div hidden>
+          <span id="profile-name">Misafir</span><small id="profile-role">Oturum yok</small><span id="avatar">M</span>
+        </div>
+      </header>
+
+      <div id="workspace" hidden>
+        <section class="view active" id="view-dashboard">
+          <div class="notice" id="offline-notice" hidden>Backend'e bağlanılamadı; gösterilen veriler örnek görünümdedir.</div>
+          <div class="kpi-grid">
+            <article class="kpi"><div class="kpi-icon green">P</div><div><span>Toplam park alanı</span><strong id="kpi-spots">—</strong><small id="kpi-spots-detail">Yükleniyor</small></div></article>
+            <article class="kpi"><div class="kpi-icon blue">ϟ</div><div><span>Aktif şarj oturumu</span><strong id="kpi-charging">—</strong><small>Şarj istasyonları</small></div></article>
+            <article class="kpi"><div class="kpi-icon orange">◇</div><div><span>Aktif rezervasyon</span><strong id="kpi-reservations">—</strong><small>Bu gün</small></div></article>
+            <article class="kpi"><div class="kpi-icon purple">₺</div><div><span>Günlük gelir</span><strong id="kpi-revenue">—</strong><small>Raporlama servisi</small></div></article>
+          </div>
+          <div class="dashboard-grid">
+            <article class="panel">
+              <div class="panel-heading"><div><h2>Doluluk</h2><p>Otopark alanı dağılımı</p></div><span class="badge" id="occupancy-badge">—</span></div>
+              <div class="occupancy">
+                <div class="ring" id="occupancy-ring"><div><strong id="occupancy-value">—</strong><span>doluluk</span></div></div>
+                <div class="legend">
+                  <div><i class="green-dot"></i><span>Boş</span><strong id="free-count">—</strong></div>
+                  <div><i class="blue-dot"></i><span>Dolu</span><strong id="occupied-count">—</strong></div>
+                  <div><i class="gray-dot"></i><span>Bakımda</span><strong id="maintenance-count">—</strong></div>
+                </div>
+              </div>
+            </article>
+            <article class="panel">
+              <div class="panel-heading"><div><h2>Aktif oturumlar</h2><p>Otopark ve şarj işlemleri</p></div></div>
+              <div id="active-list" class="activity-list"></div>
+            </article>
+          </div>
+        </section>
+
+        <section class="view" id="view-parking">
+          <div class="toolbar">
+            <div><h2>Otopark planı</h2><p class="muted">Kat bazlı tepeden görünüm ve doluluk</p></div>
+            <div class="parking-floor-tabs" id="parking-floor-tabs"></div>
+          </div>
+          <article class="panel parking-topdown-panel">
+            <div class="parking-map-toolbar">
+              <span id="parking-floor-title">Kat</span>
+              <div class="parking-legend"><span><i class="free"></i>Boş</span><span><i class="occupied"></i>Dolu</span></div>
+              <span id="parking-admin-help"></span>
+            </div>
+            <div class="parking-map-stage">
+              <div class="map-empty" id="public-map-empty">Henüz otopark planı oluşturulmamış.</div>
+              <svg id="public-map" class="parking-map topdown-map" viewBox="0 0 900 560" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Tepeden otopark planı" hidden></svg>
+              <div class="parking-public-preview" id="parking-public-preview">
+                <div class="parking-public-preview-header">
+                  <strong>3D Ön izleme</strong>
+                  <span>Fareyle döndür · tekerlekle yakınlaştır</span>
+                </div>
+                <canvas id="parking-public-3d" aria-label="Otopark 3D ön izlemesi"></canvas>
+              </div>
+            </div>
+          </article>
+        </section>
+
+        <section class="view" id="view-parking-create">
+          <div class="parking-create-preview" id="parking-create-preview">
+            <div class="parking-create-preview-header">
+              <strong>3D Ön izleme</strong>
+              <span>2B düzenleme alanının üstündeki gömülü görünüm</span>
+            </div>
+            <canvas id="parking-create-3d" aria-label="Otopark oluştur 3D ön izlemesi"></canvas>
+          </div>
+          <div class="photoshop-editor">
+            <div class="ps-menubar"><strong>Otopark Oluştur</strong><span>Dosya</span><span>Düzenle</span><span>Kat</span><span>Yardım</span></div>
+            <div class="ps-toolbar">
+              <div class="floor-controls">
+                <button class="secondary" id="floor-prev" title="Önceki kat">‹</button>
+                <strong id="floor-label">Kat 1</strong>
+                <button class="secondary" id="floor-next" title="Sonraki kat">›</button>
+                <button class="secondary" id="add-floor">+ Kat</button>
+              </div>
+              <div class="preview-actions">
+                <button class="secondary preview-button" id="open-preview" type="button">Ön izleme gör</button>
+                <button class="primary compact" id="save-plan">Kaydet</button>
+              </div>
+            </div>
+            <div class="ps-workspace">
+              <aside class="ps-tools">
+                <button id="polygon-mode" title="Çokgen çiz">◇</button>
+                <button id="slot-mode" title="Park alanı" hidden>▣</button>
+                <button id="charging-mode" title="Şarjlı park" hidden>ϟ</button>
+                <button id="column-mode" title="Kolon" hidden>⬛</button>
+                <button id="wall-mode" title="Duvar" hidden>▬</button>
+                <button id="ramp-mode" title="Rampa" hidden>▲</button>
+              </aside>
+              <div class="ps-canvas-shell">
+                <div class="canvas-ruler horizontal"></div>
+                <div class="canvas-ruler vertical"></div>
+                <div class="map-panel editor-map">
+                  <svg id="parking-editor" class="parking-map" viewBox="0 0 900 560" data-polygon-edit-active="false">
+                    <rect class="map-grid" width="900" height="560" fill="transparent"></rect>
+                  </svg>
+                  <div class="canvas-hint" id="canvas-hint" hidden></div>
+                </div>
+              </div>
+              <aside class="ps-inspector">
+                <h3>Öğeler</h3>
+                <div class="polygon-edit-section">
+                  <button id="edit-polygon" type="button" aria-pressed="false">Edit Çokgen</button>
+                  <small id="polygon-edit-help">Çokgeni düzenlemek için önce bu düğmeye basın.</small>
+                  <div class="polygon-edit-actions">
+                    <button id="undo-point" type="button">Geri Al</button>
+                    <button id="clear-plan" type="button">Temizle</button>
+                  </div>
+                </div>
+                <div class="object-palette" id="object-palette">
+                  <div draggable="true" data-object-type="slot">▣ Normal park</div>
+                  <div draggable="true" data-object-type="charging">ϟ Şarjlı park</div>
+                  <div draggable="true" data-object-type="column">⬛ Kolon</div>
+                  <div draggable="true" data-object-type="wall">▬ Duvar</div>
+                  <div draggable="true" data-object-type="ramp">▲ Rampa</div>
+                  <div draggable="true" data-object-type="strip">➜ Yön şeridi</div>
+                </div>
+                <label class="ramp-direction">Şerit yönü
+                  <select id="strip-direction"><option value="left">Sola</option><option value="right">Sağa</option><option value="forward">İleri</option></select>
+                </label>
+                <label class="ramp-direction">Rampa yönü
+                  <select id="ramp-direction"><option value="up">Yukarı</option><option value="down">Aşağı</option><option value="left">Sola</option><option value="right">Sağa</option></select>
+                </label>
+                <div class="ps-tip">Fare tekerleği nesneyi döndürür. Duvar kenar tutamaçlarıyla boyutlandırılır.</div>
+              </aside>
+            </div>
+          </div>
+          <div class="preview-overlay" id="parking-preview" hidden>
+            <div class="preview-dialog" role="dialog" aria-modal="true" aria-labelledby="preview-title">
+              <header class="preview-header">
+                <div><span>Otopark ön izleme</span><h2 id="preview-title">Katlar 3D görünümü</h2></div>
+                <button class="preview-close" id="close-preview" type="button" aria-label="Kapat">×</button>
+              </header>
+              <div class="preview-stage" id="preview-stage">
+                <canvas class="preview-3d-canvas" id="preview-3d-canvas"></canvas>
+              </div>
+              <footer class="preview-footer">
+                <span>Sol sürükle: kamera · Tekerlek: yakınlaştır · Sağ sürükle: hedef</span>
+                <button class="secondary" id="close-preview-footer" type="button">Kapat</button>
+              </footer>
+            </div>
+          </div>
+        </section>
+
+        <section class="view" id="view-charging">
+          <div class="toolbar"><div><h2>Şarj istasyonları</h2><p class="muted">Şarj cihazlarının anlık durumu</p></div><button class="secondary" id="add-station">+ İstasyon ekle</button></div>
+          <div class="station-grid" id="station-grid"></div>
+        </section>
+
+        <section class="view" id="view-reservations">
+          <div class="reservation-layout">
+            <article class="panel" id="reservation-create-panel">
+              <div class="panel-heading"><div><h2>Yer rezervasyonu</h2><p>Kat ve boş alan seçin</p></div></div>
+              <div id="reservation-user-controls"></div>
+            </article>
+            <article class="panel" id="reservation-admin-panel" hidden>
+              <div class="panel-heading"><div><h2>Rezervasyon talepleri</h2><p>Talep saatini düzenleyip onaylayın</p></div></div>
+              <div id="reservation-admin-list"></div>
+            </article>
+            <article class="panel">
+              <div class="panel-heading"><div><h2 id="reservation-list-title">Rezervasyonlarım</h2></div></div>
+              <div id="reservation-list" class="reservation-list"></div>
+            </article>
+          </div>
+        </section>
+
+        <section class="view" id="view-reports">
+          <div class="report-grid">
+            <article class="panel wide"><div class="panel-heading"><div><h2>Gelir özeti</h2><p>Son raporlama verileri</p></div></div><div id="revenue-report" class="report-placeholder">Rapor verisi bekleniyor.</div></article>
+            <article class="panel"><div class="panel-heading"><div><h2>Doluluk raporu</h2></div></div><div id="occupancy-report" class="report-placeholder">Rapor verisi bekleniyor.</div></article>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+  <div class="toast" id="toast" role="status"></div>
+  <div class="map-context-menu" id="map-context-menu" hidden>
+    <button type="button" id="delete-map-item">Sil</button>
+  </div>
+  <script>window.modernParkingBuilder=true;</script>
+  <script src="/app.js?v=slot-rotation-v1"></script>
+  <script src="/parking-builder.js?v=camera-preserve-v1"></script>
+</body>
+</html>
